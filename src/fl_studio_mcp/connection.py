@@ -326,7 +326,11 @@ class FLBridge:
             slot.event.set()
             return
 
-        # DIR_REQUEST coming from FL is a protocol error; we don't handle it.
+        if direction == DIR_REQUEST:
+            # Our own request looping back on a port we also listen to (FL
+            # routes by port number, so that setup is legitimate).
+            logger.debug("Ignoring looped-back request %s", request_id)
+            return
         logger.warning("Unexpected direction %d from FL", direction)
 
 
