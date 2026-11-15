@@ -130,7 +130,7 @@ class FLBridge:
         self._heartbeat_payload: Optional[dict] = None
 
         self._out_port = None
-        self._in_port = None
+        self._in_ports: list = []
         self._opened = False
 
     # -- lifecycle -----------------------------------------------------------
@@ -156,15 +156,25 @@ class FLBridge:
                 "or set FLSTUDIO_MCP_PORT_FROM_FL to an existing port name."
                 % (self._port_from_fl_pattern, in_names)
             )
-        logger.info("Opening MIDI ports: out=%r, in=%r", out_match, in_match)
+        # FL routes device.midiOutSysex by PORT NUMBER, and its MIDI settings
+        # cannot disable a single output; when both loopMIDI ports carry the
+        # same number, replies can land on either one. Listen on both so a
+        # project that routes to the "wrong" port still works.
+        listen = [in_match]
+        fallback = _find_port(self._port_to_fl_pattern, in_names)
+        if fallback and fallback != in_match:
+            listen.append(fallback)
+
+        logger.info("Opening MIDI ports: out=%r, in=%r", out_match, listen)
         self._out_port = mido.open_output(out_match)
-        self._in_port = mido.open_input(in_match, callback=self._on_midi)
+        self._in_ports = [mido.open_input(name, callback=self._on_midi)
+                          for name in listen]
         self._opened = True
 
     def close(self) -> None:
-        if self._in_port is not None:
+        for port in self._in_ports:
             try:
-                self._in_port.close()
+                port.close()
             except Exception:  # pragma: no cover
                 pass
         if self._out_port is not None:
@@ -172,7 +182,7 @@ class FLBridge:
                 self._out_port.close()
             except Exception:  # pragma: no cover
                 pass
-        self._in_port = None
+        self._in_ports = []
         self._out_port = None
         self._opened = False
 

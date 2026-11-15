@@ -55,7 +55,8 @@ async def main() -> int:
         return NO_FL_EXIT
 
     try:
-        alive = bridge.is_alive()
+        # The first heartbeat can take up to one interval after the ports open.
+        alive = bridge.wait_for_heartbeat(5.0)
     except Exception as e:
         print("FL is not reachable (%s: %s)." % (type(e).__name__, e))
         print("Start FL Studio, then run this script again.")
